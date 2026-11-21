@@ -558,8 +558,18 @@ create policy "msg insert" on messages for insert with check (
 );
 create policy "flags staff" on message_flags for all using (public.is_staff());
 
--- Original (unmasked) bodies are only available to staff
-revoke select (original_body) on messages from authenticated, anon;
+-- Original (unmasked) bodies are only available to staff (via the service role / staff RPC).
+-- Supabase grants table-wide SELECT by default, so replace it with a column list.
+revoke select on messages from authenticated, anon;
+grant select (id, thread_id, sender_profile_id, sender_company_id, kind, body, payload, attachments, lang, created_at) on messages to authenticated;
+
+create or replace function public.staff_message_originals(p_thread uuid)
+returns table (id uuid, original_body text) language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_staff() then raise exception 'staff only'; end if;
+  perform public.log_staff_access('thread.view_originals', 'thread', p_thread::text);
+  return query select m.id, m.original_body from messages m where m.thread_id = p_thread;
+end $$;
 
 create policy "deal read" on deal_rooms for select using (public.is_in_thread(thread_id) or public.is_staff());
 create policy "milestones read" on milestones for select using (
