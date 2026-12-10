@@ -49,6 +49,8 @@ export async function staffSections(v: Viewer): Promise<ShellSection[]> {
   const t = await getTranslations("admin");
   const d = db();
   const queue = d.verificationRequests.filter((r) => r.status === "submitted" || r.status === "in_review").length;
+  const tv = await getTranslations("verify");
+  const assessments = d.enrolments.filter((e) => !e.certificateSerial && e.completedModules.length >= d.modules.length).length;
   const reports = d.reports.filter((r) => r.status !== "closed").length;
   const isAdmin = v.user.staffRole === "admin";
   return [
@@ -57,6 +59,7 @@ export async function staffSections(v: Viewer): Promise<ShellSection[]> {
       { href: "/admin/queue", label: t("queue"), icon: "FileClock", badge: queue },
       { href: "/admin/members", label: t("members"), icon: "Users" },
       { href: "/admin/inspections", label: t("inspections"), icon: "ShieldCheck" },
+      { href: "/admin/academy", label: tv("assessments"), icon: "BookOpen", badge: assessments },
     ] },
     { title: "Trade desk", links: [
       { href: "/admin/oversight", label: t("oversight"), icon: "MessageSquare" },

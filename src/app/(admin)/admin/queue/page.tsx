@@ -1,6 +1,8 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { FileText, FileClock } from "lucide-react";
 import { db } from "@/lib/data/store";
+import { missingUpTo } from "@/lib/domain/verification";
+import type { VerificationLevel } from "@/lib/domain/types";
 import { PageTitle, Panel } from "@/components/dashboard/bits";
 import { ApproveButtons, DocReview, ExpiryCheckButton, ScheduleInspection } from "@/components/admin/controls";
 import { VerificationBadge } from "@/components/brand/verification-badge";
@@ -23,6 +25,8 @@ export default async function Queue() {
           {open.map((r, i) => {
             const c = d.companies.find((x) => x.id === r.companyId)!;
             const m = [...d.memberships].reverse().find((x) => x.companyId === c.id);
+            const target = Math.max(2, r.targetLevel) as VerificationLevel;
+            const missing = missingUpTo(target, c, d);
             const docs = d.documents.filter((x) => x.companyId === c.id);
             return (
               <Reveal key={r.id} delay={i * 0.05}>
@@ -52,7 +56,7 @@ export default async function Queue() {
                   </div>
                   <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                     <ScheduleInspection companyId={c.id} />
-                    <ApproveButtons companyId={c.id} paid={Boolean(m?.paid)} />
+                    <ApproveButtons companyId={c.id} paid={Boolean(m?.paid)} missing={missing} target={target} />
                   </div>
                 </Panel>
               </Reveal>

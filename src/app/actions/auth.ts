@@ -20,6 +20,8 @@ export async function loginAction(_: AuthState, form: FormData): Promise<AuthSta
   const password = String(form.get("password") ?? "");
   const user = db().users.find((u) => u.email === email);
   if (!user || user.passwordHash !== hashPassword(password)) return { ok: false, error: "invalid" };
+  // The seeded accounts share a password published in the repository: switch them off together
+  if (process.env.ATA_DEMO_LOGIN === "false" && user.email.endsWith("@demo.ata-hub.test")) return { ok: false, error: "invalid" };
   await setSession(user.id);
   const v = await getViewer();
   redirect(safeNext(form.get("next")) ?? (v ? dashboardHref(v) : "/"));

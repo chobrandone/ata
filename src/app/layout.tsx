@@ -43,12 +43,12 @@ export const viewport: Viewport = {
 };
 
 /** Namespaces needed by Client Components. Server-only copy (page bodies) is not shipped to the browser. */
-const CLIENT_NAMESPACES = ["common", "nav", "topStrip", "gate", "chat", "auth", "onboarding", "roles", "states", "membership", "dashboard", "marketplace", "levels", "contact", "academy", "resources", "categories", "instruments", "admin", "dealRoom", "legal", "audience", "home"] as const;
+const CLIENT_NAMESPACES = ["common", "nav", "topStrip", "gate", "chat", "auth", "onboarding", "roles", "states", "membership", "dashboard", "marketplace", "levels", "contact", "academy", "resources", "categories", "instruments", "admin", "dealRoom", "legal", "audience", "home", "verify", "report", "service"] as const;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   const all = await getMessages();
-  const messages = Object.fromEntries(CLIENT_NAMESPACES.map((k) => [k, k === "home" ? { brief: (all.home as Record<string, unknown>).brief } : k === "audience" ? { logistics: { modes: ((all.audience as Record<string, Record<string, unknown>>).logistics).modes } } : all[k]]));
+  const messages = Object.fromEntries(CLIENT_NAMESPACES.map((k) => [k, k === "home" ? { brief: (all.home as Record<string, unknown>).brief } : k === "audience" ? { logistics: { modes: (all.audience as Record<string, Record<string, unknown>>).logistics.modes }, financiers: { instruments: (all.audience as Record<string, Record<string, unknown>>).financiers.instruments } } : all[k]]));
   return (
     <html lang={locale} className={`${inter.variable} ${manrope.variable}`} suppressHydrationWarning>
       <head>

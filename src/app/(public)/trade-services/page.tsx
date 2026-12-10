@@ -7,6 +7,8 @@ import { Stagger, StaggerItem, TiltCard } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/primitives";
 import { VerificationBadge } from "@/components/brand/verification-badge";
+import { RequestServiceDialog } from "@/components/dashboard/forms";
+import { getViewer } from "@/lib/auth/session";
 import { db } from "@/lib/data/store";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,6 +22,7 @@ const modes = [
 
 export default async function TradeServices() {
   const t = await getTranslations();
+  const viewer = await getViewer();
   const providers = db().companies.filter((c) => c.roles.includes("service_provider") && c.state === "active");
   return (
     <>
@@ -45,11 +48,16 @@ export default async function TradeServices() {
         <SectionHeading eyebrow={t("nav.items.services.0")} title={t("audience.logistics.eyebrow")} />
         <div className="grid gap-4 md:grid-cols-2">
           {providers.map((p) => (
-            <div key={p.id} className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-background p-6">
+            <div key={p.id} className="flex flex-col-reverse items-start justify-between gap-4 rounded-2xl border border-border bg-background p-6 sm:flex-row">
               <div>
                 <p className="font-display text-lg font-bold">{p.displayName}</p>
                 <p className="mt-1 text-sm text-muted-foreground">{p.description}</p>
                 <Badge tone="neutral" className="mt-3">{t("common.demoData")}</Badge>
+                <div className="mt-4">
+                  {viewer?.canTrade && viewer.company?.id !== p.id
+                    ? <RequestServiceDialog providerCompanyId={p.id} providerName={p.displayName} />
+                    : !viewer ? <Button asChild size="sm" variant="outline"><Link href="/membership">{t("service.request")}</Link></Button> : null}
+                </div>
               </div>
               <VerificationBadge level={p.verificationLevel} />
             </div>

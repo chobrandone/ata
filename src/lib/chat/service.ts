@@ -2,7 +2,7 @@ import "server-only";
 import { bus, db, id, nowIso, persist } from "@/lib/data/store";
 import { maskContactDetails, shouldMask } from "@/lib/domain/masking";
 import { isListedSupplier } from "@/lib/domain/access";
-import { canViewThread } from "@/lib/data/queries";
+import { canSeeCompanyInThread, canViewThread, threadsFor } from "@/lib/data/queries";
 import type { Viewer } from "@/lib/auth/session";
 import type { Attachment, Message, MessageKind, Thread, ThreadKind } from "@/lib/domain/types";
 
@@ -43,20 +43,14 @@ export function toPublic(m: Message, viewer: Viewer): PublicMessage {
   return { ...rest, senderName: senderName(m), ...(viewer.isStaff && originalBody ? { originalBody } : {}) };
 }
 
-/** Threads visible to a member hide any thread whose counterparty is suspended. */
-export function visibleThreads(viewer: Viewer): Thread[] {
-  const d = db();
-  const all = viewer.isStaff ? d.threads : d.threads.filter((t) => viewer.company && t.participantCompanyIds.includes(viewer.company.id));
-  return all
-    .filter((t) => viewer.isStaff || t.participantCompanyIds.every((cid) => cid === viewer.company?.id || d.companies.find((c) => c.id === cid)?.state !== "suspended"))
-    .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
-}
+/** Threads a viewer may open (threads whose only counterparties are suspended are hidden). */
+export const visibleThreads = threadsFor;
 
 export function getThreadForViewer(viewer: Viewer, threadId: string) {
   const t = visibleThreads(viewer).find((x) => x.id === threadId);
   if (!t || !canViewThread(viewer, t)) throw new ChatError("not_found");
   if (viewer.isStaff) audit(viewer.user.id, "thread.view", "thread", t.id, { kind: t.kind });
-  const messages = db().messages.filter((m) => m.threadId === t.id).map((m) => toPublic(m, viewer));
+  const messages = db().messages.filter((m) => m.threadId === t.id && canSeeCompanyInThread(viewer, t, m.senderCompanyId)).map((m) => toPublic(m, viewer));
   return { thread: t, messages };
 }
 
@@ -129,7 +123,9 @@ export function sendMessage(viewer: Viewer, input: { threadId: string; body: str
   }
 
   // Notify counterparties without revealing content
-  const recipients = d.users.filter((u) => u.companyId && t.participantCompanyIds.includes(u.companyId) && u.companyId !== viewer.company?.id).map((u) => u.id);
+  const buyerId = t.kind === "rfq" ? d.rfqs.find((r) => r.id === t.rfqId)?.buyerCompanyId : undefined;
+  const toBuyerOnly = buyerId && viewer.company && viewer.company.id !== buyerId; // competitors are not told about each other
+  const recipients = d.users.filter((u) => (!toBuyerOnly || u.companyId === buyerId) && u.companyId && t.participantCompanyIds.includes(u.companyId) && u.companyId !== viewer.company?.id).map((u) => u.id);
   notify(recipients, `New message in a ${t.kind.replace("_", " ")} thread`, `/messages/${t.id}`);
   persist();
 
@@ -183,6 +179,19 @@ export function openSupportThread(viewer: Viewer): Thread {
     persist();
   }
   return t;
+}
+
+/** A member reports a conversation to the trade desk. */
+export function reportThread(viewer: Viewer, threadId: string, reason: string) {
+  const d = db();
+  const t = visibleThreads(viewer).find((x) => x.id === threadId);
+  if (!t || viewer.isStaff) throw new ChatError("not_found");
+  const text = reason.trim().slice(0, 1000);
+  if (text.length < 5) throw new ChatError("invalid");
+  const others = t.participantCompanyIds.filter((c) => c !== viewer.company?.id);
+  d.reports.unshift({ id: id("rep"), reporterUserId: viewer.user.id, threadId, subjectCompanyId: others.length === 1 ? others[0] : undefined, reason: text, status: "open", createdAt: nowIso() });
+  notify(d.users.filter((u) => u.staffRole === "trade_desk" || u.staffRole === "admin").map((u) => u.id), "A member reported a conversation", "/admin/reports", "alert");
+  persist();
 }
 
 /* ───────── Staff oversight ───────── */

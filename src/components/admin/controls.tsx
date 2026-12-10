@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/overlays";
 import { Field, Input, Select, Textarea } from "@/components/ui/primitives";
 import {
-  addArticleAction, addCohortAction, addEventAction, approveMemberAction, recordInspectionAction, rejectApplicationAction, resetDemoAction,
+  addArticleAction, addCohortAction, addEventAction, approveMemberAction, issueCertificateAction, recordInspectionAction, rejectApplicationAction, resetDemoAction,
   reviewDocumentAction, runExpiryCheckAction, scheduleInspectionAction, setLevelAction, setPlanAction, setReportStatusAction, setSuspendedAction,
   updateMarketAccessAction, updatePlanPricesAction,
 } from "@/app/actions/admin";
@@ -17,31 +17,54 @@ import { celebrate } from "@/lib/confetti";
 
 function useRun() {
   const router = useRouter();
+  const tv = useTranslations("verify");
+  const explain = (e?: string) => {
+    if (e === "unpaid") return tv("unpaid");
+    if (e?.startsWith("missing:")) return e.slice(8).split(",").map((k) => tv(`req.${k}`)).join(" · ");
+    return e;
+  };
   const [pending, start] = React.useTransition();
   const go = (fn: () => Promise<{ ok: boolean; error?: string }>, msg = "✓", after?: () => void) =>
     start(async () => {
       const r = await fn();
-      if (r.ok) { toast.success(msg); after?.(); router.refresh(); } else toast.error(r.error === "unpaid" ? "Plan not paid yet: approval requires payment AND verification." : r.error);
+      if (r.ok) { toast.success(msg); after?.(); router.refresh(); } else { toast.error(explain(r.error)); router.refresh(); };
     });
   return { pending, go };
 }
 
-export function ApproveButtons({ companyId, paid }: { companyId: string; paid: boolean }) {
+/** Lists the evidence still missing; approval stays disabled until the file is complete. */
+export function ApproveButtons({ companyId, paid, missing, target }: { companyId: string; paid: boolean; missing: string[]; target: number }) {
   const t = useTranslations("admin");
+  const tv = useTranslations("verify");
   const { pending, go } = useRun();
-  const [level, setLevel] = React.useState("2");
+  const ready = paid && missing.length === 0;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="sr-only" htmlFor={`lvl-${companyId}`}>{t("setLevel")}</label>
-      <Select id={`lvl-${companyId}`} value={level} onChange={(e) => setLevel(e.target.value)} className="h-9 w-24 text-sm">
-        {[2, 3, 4].map((l) => <option key={l} value={l}>L{l}</option>)}
-      </Select>
-      <Button size="sm" variant="success" disabled={pending || !paid} title={!paid ? "Unpaid" : undefined} data-testid={`approve-${companyId}`} onClick={() => go(() => approveMemberAction(companyId, Number(level) as 2), t("approve"), () => celebrate())}>
-        <Check aria-hidden /> {t("approve")}
-      </Button>
-      <RejectDialog companyId={companyId} />
+    <div className="flex flex-col gap-3 sm:items-end">
+      {ready ? (
+        <p className="text-sm font-semibold text-success">{tv("ready", { level: target })}</p>
+      ) : (
+        <div className="text-sm" data-testid={`missing-${companyId}`}>
+          <p className="font-semibold">{tv("needed", { level: target })}</p>
+          <ul className="mt-1 list-inside list-disc text-muted-foreground">
+            {!paid ? <li>{tv("unpaid")}</li> : null}
+            {missing.map((m) => <li key={m}>{tv(`req.${m}`)}</li>)}
+          </ul>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="success" disabled={pending || !ready} data-testid={`approve-${companyId}`} onClick={() => go(() => approveMemberAction(companyId), t("approve"), () => celebrate())}>
+          <Check aria-hidden /> {t("approve")}
+        </Button>
+        <RejectDialog companyId={companyId} />
+      </div>
     </div>
   );
+}
+
+export function IssueCertificate({ enrolmentId }: { enrolmentId: string }) {
+  const t = useTranslations("verify");
+  const { pending, go } = useRun();
+  return <Button size="sm" variant="success" disabled={pending} data-testid={`certify-${enrolmentId}`} onClick={() => go(() => issueCertificateAction(enrolmentId), "✓", () => celebrate())}><Check aria-hidden /> {t("issue")}</Button>;
 }
 
 function RejectDialog({ companyId }: { companyId: string }) {
@@ -77,7 +100,7 @@ export function MemberControls({ companyId, state, level, planId, plans }: { com
   return (
     <div className="flex flex-wrap items-center gap-2">
       <label className="sr-only" htmlFor={`ml-${companyId}`}>{t("setLevel")}</label>
-      <Select id={`ml-${companyId}`} defaultValue={level} disabled={pending} onChange={(e) => go(() => setLevelAction(companyId, Number(e.target.value) as 1))} className="h-9 w-20 text-sm">
+      <Select id={`ml-${companyId}`} data-testid={`level-${companyId}`} value={level} disabled={pending} onChange={(e) => go(() => setLevelAction(companyId, Number(e.target.value) as 1))} className="h-9 w-20 text-sm">
         {[1, 2, 3, 4].map((l) => <option key={l} value={l}>L{l}</option>)}
       </Select>
       <label className="sr-only" htmlFor={`mp-${companyId}`}>Plan</label>

@@ -117,7 +117,7 @@ the in-process bus does not span instances, so production should use Supabase Re
 4. RLS tests: `npx supabase test db` runs `supabase/tests/rls.test.sql` (pgTAP).
 5. Schedule `select pause_expired_badges();` daily with pg_cron.
 
-> Status: the Supabase schema, RLS, seed and RLS tests are complete. The app's data layer currently runs on
+> Status: the Supabase schema, RLS and seed are tested locally (`npm run test:rls`) but not yet applied to a project. The app's data layer currently runs on
 > the demo store; switching each read and write to Supabase (`@supabase/ssr` is installed) is the next step
 > before production. The demo store mirrors the RLS rules so behaviour is identical.
 
@@ -133,7 +133,7 @@ the in-process bus does not span instances, so production should use Supabase Re
 ```bash
 npm test                         # unit
 npx playwright install chromium  # once
-npm run test:e2e                 # builds, starts next on :3100 with ATA_E2E=1, runs e2e/
+npm run test:e2e                 # builds, starts next on :3457 with ATA_E2E=1, runs e2e/
 ```
 
 The end-to-end suite proves: a visitor sees blurred supplier names; a paid but unapproved buyer cannot
@@ -141,15 +141,35 @@ message; an approved buyer can message a verified supplier (delivered live to th
 typed in chat is masked; staff can view a thread and the access is logged; a suspended supplier disappears
 from listings; a finance request reaches only matching banks.
 
-## Status against the definition of done
+## Member verification process
 
-| Item | Status |
-| --- | --- |
-| E2E: blurred names, unpaid/unapproved gate, approved chat (live), phone masking, staff view + audit, suspension, finance routing | **Pass** (`e2e/platform.spec.ts`, 7 tests) |
-| Keyboard navigation, screen-reader names, reduced motion | **Pass** (`e2e/accessibility.spec.ts`, 4 tests) |
-| No horizontal scroll at 360 px on 44 public, member and admin pages | **Pass** (`scripts/overflow-check.mjs`) |
-| RLS: member cannot read another company's documents or threads | Written as pgTAP (`supabase/tests/rls.test.sql`); run with `supabase test db` against a project |
-| Lighthouse mobile ≥ 90 | Accessibility 99–100, Best Practices 100, SEO 100. **Performance 65–78** on a local `next start` (simulated slow 4G + 4× CPU; varies ±10 between identical runs). Real-browser LCP with 4× CPU throttling measured ≈ 0.5 s. Re-check with PageSpeed Insights after deploying to Vercel; next levers are trimming the header's Radix menu and moving more home sections to pure server markup. |
+A level is earned from evidence; staff cannot pick one by hand (`src/lib/domain/verification.ts`).
+
+| Step | Who | What happens |
+| --- | --- | --- |
+| 1. Sign up | Member | Level 1. Not listed, cannot trade |
+| 2. Profile, plan, payment (test mode) | Member | Paid, still locked |
+| 3. Upload documents | Member | Business registration, tax ID, proof of address |
+| 4. Review each document | Verification officer | `/admin/queue`: accept or reject; "Reject" on the application sends the member a note |
+| 5. Approve | Verification officer | Enabled only when the plan is paid and all three documents are accepted → **Level 2**, trading opens |
+| 6. Site inspection passed | Verification officer | `/admin/inspections` → **Level 3** |
+| 7. Academy modules, then final assessment | Trainee, then officer | `/admin/academy`: staff issue the certificate; trainees cannot certify themselves |
+| 8. Certificate + current compliance document | Automatic | → **Level 4** |
+
+Expired documents pause the badge automatically. Every decision is in the audit log. Changing trading roles after approval needs staff.
+
+## Status
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit tests (19) | `npm test` | Pass |
+| End-to-end (18): rules, verification journey, accessibility, every screen in EN and FR | `npm run test:e2e` | Pass |
+| Row-level security, migrations and seed in an embedded Postgres | `npm run test:rls` | Pass (re-run `supabase test db` on the real project) |
+| No horizontal scroll at 360 px | `node scripts/overflow-check.mjs <url>` | Pass |
+| Lighthouse mobile | | Accessibility 99–100, Best Practices 100, SEO 100; **Performance 65–78, target 90** |
+
+Not production-ready yet: the app still runs on the demo store (no Supabase), uploaded files are recorded but not
+kept (staff see the file name only), emails are not sent, payments are simulated, and some staff and form labels are English-only.
 
 Note: the public route group has no root `loading.tsx` (it is on `/suppliers`, `/academy`, `/resources`, `/deal-room`).
 A group-level loading boundary streams a skeleton first, which delayed LCP and made missing pages answer HTTP 200
@@ -159,8 +179,8 @@ instead of 404. The other groups keep group-level `loading.tsx`.
 
 Sign in with a staff account. The back office lives at `/admin`.
 
-- **Application queue**: review documents (accept/reject each), schedule an inspection, then **Approve** with
-  a level (L2–L4). Approval requires a paid plan *and* your review; the member gets a notification and a
+- **Application queue**: review documents (accept/reject each), schedule an inspection, then **Approve**.
+  The button stays disabled, with a list of what is missing, until the plan is paid and the evidence is accepted; the member gets a notification and a
   confetti moment on their status page. **Reject** asks the member for more information.
 - **Members**: change level or plan, **Suspend** (hidden from listings and chat at once) or **Reactivate**.
 - **Inspections**: record outcomes; a pass lifts the company to Level 3.

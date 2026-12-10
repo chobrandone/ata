@@ -186,6 +186,9 @@ export function createSeed(): Db {
     { id: "d-5", companyId: "c-sup-11", kind: "business_registration", fileName: "registration-demo.pdf", status: "pending", createdAt: rel(-3) },
     { id: "d-6", companyId: "c-sup-11", kind: "tax_id", fileName: "tin-demo.pdf", status: "pending", createdAt: rel(-3) },
     { id: "d-7", companyId: "c-buy-3", kind: "business_registration", fileName: "kbis-demo.pdf", status: "pending", createdAt: rel(-2) },
+    { id: "d-9", companyId: "c-sup-11", kind: "proof_of_address", fileName: "address-demo.pdf", status: "pending", createdAt: rel(-3) },
+    { id: "d-10", companyId: "c-buy-3", kind: "tax_id", fileName: "tva-demo.pdf", status: "pending", createdAt: rel(-2) },
+    { id: "d-11", companyId: "c-buy-3", kind: "proof_of_address", fileName: "adresse-demo.pdf", status: "pending", createdAt: rel(-2) },
     { id: "d-8", companyId: "c-buy-2", kind: "business_registration", fileName: "llc-demo.pdf", status: "accepted", createdAt: rel(-60) },
   ];
 

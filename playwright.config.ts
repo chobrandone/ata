@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = Number(process.env.E2E_PORT ?? 3100);
+const PORT = Number(process.env.E2E_PORT ?? 3457);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -14,7 +14,7 @@ export default defineConfig({
   webServer: {
     command: `npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: true,
+    reuseExistingServer: Boolean(process.env.E2E_PORT), // never reuse an unknown server,
     timeout: 120_000,
     env: { ATA_DEMO_PERSIST: "false", ATA_E2E: "1", SESSION_SECRET: "e2e-secret" },
   },

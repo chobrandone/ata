@@ -5,7 +5,8 @@ import { z } from "zod";
 import { getViewer } from "@/lib/auth/session";
 import { db, id, nowIso, persist } from "@/lib/data/store";
 import { audit } from "@/lib/chat/service";
-import type { StaffRole, VerificationLevel } from "@/lib/domain/types";
+import { attainableLevel, missingUpTo, applyExpiry } from "@/lib/domain/verification";
+import type { Company, StaffRole, VerificationLevel } from "@/lib/domain/types";
 
 type R = { ok: true } | { ok: false; error: string };
 
@@ -26,8 +27,21 @@ const run = async (fn: () => Promise<void>): Promise<R> => {
   }
 };
 
-/** Approve a company: active state + membership approved. Requires the plan to be paid. */
-export async function approveMemberAction(companyId: string, level?: VerificationLevel): Promise<R> {
+/** Raise an active member to the level its evidence supports (never lowers, never applies to unapproved members). */
+function upgradeFromEvidence(c: Company) {
+  if (c.state !== "active" || c.verificationLevel < 2 || c.badgePaused) return;
+  const next = attainableLevel(c, db());
+  if (next > c.verificationLevel) {
+    c.verificationLevel = next;
+    c.verificationCheckedAt = nowIso();
+  }
+}
+
+/**
+ * Approve an application. Needs a paid plan AND reviewed evidence for the requested
+ * level; the granted level is worked out from that evidence, not chosen by hand.
+ */
+export async function approveMemberAction(companyId: string): Promise<R> {
   return run(async () => {
     const v = await staff("verification_officer");
     const d = db();
@@ -35,14 +49,16 @@ export async function approveMemberAction(companyId: string, level?: Verificatio
     if (!c) throw new Error("not_found");
     const m = [...d.memberships].reverse().find((x) => x.companyId === companyId);
     if (!m?.paid) throw new Error("unpaid"); // approval needs a paid plan; payment alone is not enough either
+    const request = d.verificationRequests.find((x) => x.companyId === companyId && (x.status === "submitted" || x.status === "in_review"));
+    const missing = missingUpTo(Math.max(2, request?.targetLevel ?? 2) as VerificationLevel, c, d);
+    if (missing.length) throw new Error(`missing:${missing.join(",")}`);
     m.approvedAt = nowIso();
     m.approvedBy = v.user.id;
     m.startsAt = m.startsAt ?? nowIso();
     m.endsAt = m.endsAt ?? new Date(Date.now() + 365 * 864e5).toISOString();
     c.state = "active";
-    c.verificationLevel = (level ?? Math.max(2, c.verificationLevel)) as VerificationLevel;
+    c.verificationLevel = attainableLevel(c, d);
     c.verificationCheckedAt = nowIso();
-    for (const doc of d.documents.filter((x) => x.companyId === companyId && x.status === "pending")) doc.status = "accepted";
     for (const r of d.verificationRequests.filter((x) => x.companyId === companyId && (x.status === "submitted" || x.status === "in_review"))) { r.status = "approved"; r.decidedAt = nowIso(); }
     for (const u of d.users.filter((x) => x.companyId === companyId)) d.notifications.unshift({ id: id("n"), userId: u.id, kind: "approval", title: "Your membership has been approved", link: "/onboarding", createdAt: nowIso() });
     audit(v.user.id, "member.approve", "company", companyId, { level: c.verificationLevel });
@@ -65,7 +81,8 @@ export async function setSuspendedAction(companyId: string, suspended: boolean):
     const v = await staff("verification_officer", "trade_desk");
     const c = db().companies.find((x) => x.id === companyId);
     if (!c) throw new Error("not_found");
-    c.state = suspended ? "suspended" : "active";
+    const approved = db().memberships.some((m) => m.companyId === companyId && m.approvedAt);
+    c.state = suspended ? "suspended" : approved ? "active" : "pending"; // reactivating never skips approval
     audit(v.user.id, suspended ? "member.suspend" : "member.reactivate", "company", companyId);
   });
 }
@@ -74,7 +91,9 @@ export async function setLevelAction(companyId: string, level: VerificationLevel
   return run(async () => {
     const v = await staff("verification_officer");
     const c = db().companies.find((x) => x.id === companyId);
-    if (!c || level < 1 || level > 4) throw new Error("invalid");
+    if (!c || ![1, 2, 3, 4].includes(level)) throw new Error("invalid");
+    const missing = missingUpTo(level, c, db());
+    if (missing.length) throw new Error(`missing:${missing.join(",")}`);
     c.verificationLevel = level;
     c.verificationCheckedAt = nowIso();
     audit(v.user.id, "member.set_level", "company", companyId, { level });
@@ -127,19 +146,36 @@ export async function recordInspectionAction(inspectionId: string, outcome: "pas
     if (!i) throw new Error("not_found");
     i.outcome = outcome;
     const c = d.companies.find((x) => x.id === i.companyId);
-    if (c && outcome === "passed" && c.verificationLevel < 3) { c.verificationLevel = 3; c.verificationCheckedAt = nowIso(); }
+    if (c && outcome === "passed") upgradeFromEvidence(c);
     audit(v.user.id, `inspection.${outcome}`, "inspection", inspectionId);
   });
 }
 
-/** Daily job equivalent: expire documents and pause badges. */
+/** Final assessment passed: issue the ATA certificate. Trainees can never certify themselves. */
+export async function issueCertificateAction(enrolmentId: string): Promise<R> {
+  return run(async () => {
+    const v = await staff("verification_officer");
+    const d = db();
+    const e = d.enrolments.find((x) => x.id === enrolmentId);
+    if (!e) throw new Error("not_found");
+    if (e.certificateSerial) return;
+    if (e.completedModules.length < d.modules.length) throw new Error("modules_incomplete");
+    const year = new Date().getFullYear();
+    const n = d.enrolments.filter((x) => x.certificateSerial).length + 1;
+    e.certificateSerial = `ATA-${year}-${String(n).padStart(4, "0")}`;
+    d.notifications.unshift({ id: id("n"), userId: e.userId, kind: "approval", title: "Your ATA certificate has been issued", link: "/dashboard/academy", createdAt: nowIso() });
+    const c = d.companies.find((x) => x.id === d.users.find((u) => u.id === e.userId)?.companyId);
+    if (c) upgradeFromEvidence(c);
+    audit(v.user.id, "certificate.issue", "enrolment", enrolmentId, { serial: e.certificateSerial });
+  });
+}
+
+/** Expiry also runs automatically (see store.ts); this button forces it and logs the check. */
 export async function runExpiryCheckAction(): Promise<R> {
   return run(async () => {
     const v = await staff("verification_officer");
     const d = db();
-    const today = new Date().toISOString().slice(0, 10);
-    for (const doc of d.documents.filter((x) => x.expiresAt && x.expiresAt < today && x.status === "accepted")) doc.status = "expired";
-    for (const c of d.companies) if (d.documents.some((x) => x.companyId === c.id && x.status === "expired")) c.badgePaused = true;
+    applyExpiry(d.companies, d.documents);
     audit(v.user.id, "documents.expiry_check", "system", "documents");
   });
 }

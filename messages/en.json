@@ -707,5 +707,38 @@
   "styleguide": {
     "title": "Design system",
     "sub": "Tokens, components and motion presets used across ATA Trade Hub."
+  },
+  "verify": {
+    "rolesReview": "Your account is already approved. Contact the trade desk to add a trading role.",
+    "needed": "Still needed for Level {level}",
+    "ready": "Evidence complete for Level {level}",
+    "unpaid": "Plan not paid yet",
+    "officerNote": "Message from the verification team",
+    "req": {
+      "business_registration": "Business registration accepted",
+      "tax_id": "Tax ID accepted",
+      "proof_of_address": "Proof of address accepted",
+      "inspection": "Site inspection passed",
+      "ata_certificate": "ATA Academy certificate",
+      "compliance_document": "Current compliance document or certificate",
+      "expired_document": "Replacement for the expired document"
+    },
+    "assessments": "Final assessments",
+    "assessmentsSub": "Trainees who finished every module. Issue the certificate once they pass the final assessment.",
+    "issue": "Passed: issue certificate",
+    "awaiting": "All modules complete. The Academy team will arrange your final assessment before issuing the certificate."
+  },
+  "report": {
+    "button": "Report",
+    "title": "Report this conversation",
+    "help": "The ATA trade desk reviews every report.",
+    "reason": "What happened?",
+    "sent": "Report sent to the trade desk."
+  },
+  "service": {
+    "request": "Request this service",
+    "details": "What do you need? Include route, volume and dates.",
+    "sent": "Request sent to the provider.",
+    "mode": "Service"
   }
 }

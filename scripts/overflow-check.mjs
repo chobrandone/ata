@@ -2,9 +2,9 @@
 // Usage: node scripts/overflow-check.mjs [baseUrl]
 import { chromium } from "@playwright/test";
 
-const base = process.argv[2] ?? "http://localhost:3100";
+const base = process.argv[2] ?? "http://localhost:3457";
 const publicPages = ["/", "/marketplace", "/marketplace/p-1", "/suppliers", "/supplier/c-sup-1", "/for-buyers", "/for-suppliers", "/for-financiers", "/for-logistics", "/academy", "/trade-services", "/deal-room", "/resources", "/resources/agoa-documentation-checklist", "/membership", "/verification", "/about", "/contact", "/legal", "/legal/terms", "/login", "/signup", "/styleguide", "/nope"];
-const member = [["u-buy-2", ["/dashboard/buyer", "/messages", "/messages/t-3", "/onboarding", "/notifications", "/settings", "/dashboard/billing"]], ["u-sup-1", ["/dashboard/supplier", "/dashboard/academy"]], ["u-bank-2", ["/dashboard/financier"]], ["u-svc-1", ["/dashboard/provider"]], ["u-admin", ["/admin", "/admin/queue", "/admin/members", "/admin/oversight/t-1", "/admin/audit", "/admin/market-access", "/admin/plans", "/admin/content"]]];
+const member = [["u-buy-2", ["/dashboard/buyer", "/messages", "/messages/t-3", "/onboarding", "/notifications", "/settings", "/dashboard/billing"]], ["u-sup-1", ["/dashboard/supplier", "/dashboard/academy"]], ["u-bank-2", ["/dashboard/financier"]], ["u-svc-1", ["/dashboard/provider"]], ["u-admin", ["/admin", "/admin/queue", "/admin/academy", "/admin/members", "/admin/oversight/t-1", "/admin/audit", "/admin/market-access", "/admin/plans", "/admin/content"]]];
 
 const browser = await chromium.launch();
 let bad = 0;

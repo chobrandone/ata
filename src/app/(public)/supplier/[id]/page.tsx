@@ -12,6 +12,8 @@ import { ProductCardView } from "@/components/market/cards";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion";
 import { Badge, Card } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
+import { SaveSupplierButton } from "@/components/dashboard/forms";
+import { db } from "@/lib/data/store";
 import { getViewer } from "@/lib/auth/session";
 import { getSupplier } from "@/lib/data/queries";
 import { countryName, flag, formatDate } from "@/lib/utils";
@@ -89,6 +91,7 @@ export default async function SupplierPage({ params }: { params: Params }) {
           <Card className="p-6">
             <VerificationBadge level={card.level} checkedAt={card.checkedAt} paused={card.paused} showDate />
             <div className="mt-6"><ContactActions supplierId={card.id} canChat={Boolean(viewer?.canTrade)} blockerText={blocker} isOwn={viewer?.company?.id === card.id} /></div>
+            {viewer?.canTrade && viewer.company?.id !== card.id ? <div className="mt-2"><SaveSupplierButton companyId={card.id} saved={db().savedSuppliers.some((x) => x.userId === viewer.user.id && x.companyId === card.id)} /></div> : null}
             <p className="mt-6 rounded-xl bg-muted p-3 text-xs text-muted-foreground">{t("chat.banner")}</p>
           </Card>
         </Reveal>

@@ -6,7 +6,7 @@ import { getViewer, type Viewer } from "@/lib/auth/session";
 import { db, id, nowIso, persist } from "@/lib/data/store";
 import { providerFor } from "@/lib/payments";
 import { matchMandates } from "@/lib/domain/finance";
-import { isDealRoomEligible, isListedSupplier } from "@/lib/domain/access";
+import { canTrade, isDealRoomEligible, isListedSupplier } from "@/lib/domain/access";
 import { audit, sendMessage } from "@/lib/chat/service";
 import type { Currency, DocumentRec, FinanceInstrument, MemberRole } from "@/lib/domain/types";
 
@@ -41,6 +41,9 @@ export async function saveRolesAction(roles: MemberRole[]): Promise<R> {
   return wrap(async () => {
     const v = await need();
     if (!roles.length) return { ok: false, error: "roles" };
+    // After approval, new trading roles need a fresh staff review (joining the Academy does not)
+    const approved = v.membership?.approvedAt && roles.some((r) => r !== "trainee" && !v.company.roles.includes(r));
+    if (approved) return { ok: false, error: "review" };
     v.company.roles = [...new Set(roles)];
     persist();
     return { ok: true };
@@ -137,24 +140,21 @@ export async function enrolAction(cohortId: string): Promise<R> {
   });
 }
 
-export async function completeModuleAction(enrolmentId: string, moduleId: string): Promise<R<{ certified: boolean }>> {
+export async function completeModuleAction(enrolmentId: string, moduleId: string): Promise<R<{ ready: boolean }>> {
   return wrap(async () => {
     const v = await getViewer();
     if (!v) return { ok: false, error: "auth" };
     const d = db();
     const e = d.enrolments.find((x) => x.id === enrolmentId && x.userId === v.user.id);
     if (!e) return { ok: false, error: "not_found" };
+    if (!d.modules.some((m) => m.id === moduleId)) return { ok: false, error: "module" };
     if (!e.completedModules.includes(moduleId)) e.completedModules.push(moduleId);
-    let certified = false;
-    if (!e.certificateSerial && e.completedModules.length >= d.modules.length) {
-      e.certificateSerial = `ATA-${new Date().getFullYear()}-${String(d.enrolments.filter((x) => x.certificateSerial).length + 1).padStart(4, "0")}`;
-      certified = true;
-      // Level 4 requires Level 3 + certificate + current documents
-      if (v.company && v.company.verificationLevel === 3 && !v.company.badgePaused) v.company.verificationLevel = 4;
-    }
+    // Finishing the modules only makes the trainee ready for the final assessment;
+    // staff issue the certificate (issueCertificateAction).
+    const ready = !e.certificateSerial && e.completedModules.length >= d.modules.length;
     persist();
     revalidatePath("/dashboard/academy");
-    return { ok: true, certified };
+    return { ok: true, ready };
   });
 }
 
@@ -276,6 +276,14 @@ export async function acceptQuoteAction(quoteId: string): Promise<R<{ threadId: 
 
 /* ───────── Deal Room & finance ───────── */
 
+/** Deal packs hold KYC data: only active, paid and staff-approved financiers may receive them. */
+function approvedFinancier(companyId: string) {
+  const d = db();
+  const c = d.companies.find((x) => x.id === companyId);
+  return Boolean(c?.roles.includes("financier")) && canTrade(c, [...d.memberships].reverse().find((m) => m.companyId === companyId));
+}
+
+
 const financeSchema = z.object({ dealRoomId: z.string(), instrument: z.enum(["pre_export", "invoice_discounting", "letter_of_credit", "import_inventory", "guarantee_insurance"]), amountUsd: z.number().min(1000).max(50_000_000), consent: z.literal(true) });
 
 /**
@@ -295,7 +303,7 @@ export async function requestFinanceAction(input: z.infer<typeof financeSchema>)
     const requester = v.company;
     if (requester.roles.includes("supplier") && !isDealRoomEligible(requester) && requester.verificationLevel < 3) return { ok: false, error: "eligibility" };
     const ask = { instrument: p.data.instrument as FinanceInstrument, amountUsd: p.data.amountUsd, sector, country: supplier.country };
-    const matches = matchMandates(d.mandates, ask, requester.roles.includes("supplier") ? requester : supplier);
+    const matches = matchMandates(d.mandates.filter((m) => approvedFinancier(m.financierCompanyId)), ask, requester.roles.includes("supplier") ? requester : supplier);
     const thread = d.threads.find((t) => t.id === dr.threadId);
     const dealPack = {
       kyc: { legalName: requester.legalName, country: requester.country, verificationLevel: requester.verificationLevel, ataCertified: requester.verificationLevel === 4, checkedAt: requester.verificationCheckedAt },
@@ -320,7 +328,7 @@ export async function sendOfferAction(input: { requestId: string; amountUsd: num
     const v = await need();
     const d = db();
     const fr = d.financeRequests.find((x) => x.id === input.requestId);
-    if (!fr || !fr.recipientFinancierIds.includes(v.company.id)) return { ok: false, error: "not_found" };
+    if (!fr || !v.canTrade || !fr.recipientFinancierIds.includes(v.company.id)) return { ok: false, error: "not_found" };
     const offer = { id: id("fo"), requestId: fr.id, financierCompanyId: v.company.id, amountUsd: Math.max(0, input.amountUsd), ratePct: input.ratePct, tenorDays: Math.round(input.tenorDays), terms: input.terms.slice(0, 1000), status: "sent" as const, createdAt: nowIso() };
     d.financeOffers.unshift(offer);
     const t = d.threads.find((x) => x.kind === "finance" && x.rfqId === fr.id && x.participantCompanyIds.includes(v.company.id));
@@ -350,7 +358,7 @@ const mandateSchema = z.object({ minAmountUsd: z.number().min(0), maxAmountUsd: 
 export async function saveMandateAction(input: z.infer<typeof mandateSchema>): Promise<R> {
   return wrap(async () => {
     const v = await need();
-    if (!v.company.roles.includes("financier")) return { ok: false, error: "role" };
+    if (!v.company.roles.includes("financier") || !v.canTrade) return { ok: false, error: "role" }; // approved financiers only
     const p = mandateSchema.safeParse(input);
     if (!p.success || p.data.minAmountUsd > p.data.maxAmountUsd) return { ok: false, error: "invalid" };
     const d = db();
@@ -382,6 +390,9 @@ export async function requestServiceAction(input: { providerCompanyId: string; m
   return wrap(async () => {
     const v = await need();
     if (!v.canTrade) return { ok: false, error: "gate" };
+    const provider = db().companies.find((c) => c.id === input.providerCompanyId && c.state === "active" && c.roles.includes("service_provider"));
+    if (!provider || provider.id === v.company.id || input.details.trim().length < 5) return { ok: false, error: "invalid" };
+    for (const u of db().users.filter((x) => x.companyId === provider.id)) db().notifications.unshift({ id: id("n"), userId: u.id, kind: "rfq", title: "New service request", link: "/dashboard/provider", createdAt: nowIso() });
     db().serviceRequests.unshift({ id: id("sr"), providerCompanyId: input.providerCompanyId, requesterCompanyId: v.company.id, mode: input.mode.slice(0, 30), details: input.details.slice(0, 600), status: "requested", createdAt: nowIso() });
     persist();
     return { ok: true };

@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { getViewer } from "@/lib/auth/session";
 import { ChatError, getThreadForViewer } from "@/lib/chat/service";
 import { db } from "@/lib/data/store";
+import { canSeeCompanyInThread } from "@/lib/data/queries";
 import { ChatThread } from "@/components/chat/chat-thread";
 import { isDealRoomEligible } from "@/lib/domain/access";
 
@@ -22,7 +23,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   const t = await getTranslations();
   const d = db();
   const { thread, messages } = data;
-  const participants = thread.participantCompanyIds.map((cid) => {
+  const participants = thread.participantCompanyIds.filter((cid) => canSeeCompanyInThread(v, thread, cid)).map((cid) => {
     const c = d.companies.find((x) => x.id === cid);
     return { id: cid, name: c?.displayName ?? "", level: c?.verificationLevel ?? 1 };
   });
@@ -32,7 +33,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   const financeThreadOffers = thread.kind === "finance" ? d.financeOffers.filter((o) => o.requestId === thread.rfqId) : [];
   const canPost = v.isStaff ? !thread.frozen : !thread.frozen && (thread.kind === "support" || v.canTrade);
   const quotes = thread.rfqId && thread.kind === "rfq"
-    ? d.quotes.filter((q) => q.rfqId === thread.rfqId).map((q) => ({ ...q, supplier: d.companies.find((c) => c.id === q.supplierCompanyId)?.displayName ?? "" }))
+    ? d.quotes.filter((q) => q.rfqId === thread.rfqId && canSeeCompanyInThread(v, thread, q.supplierCompanyId)).map((q) => ({ ...q, supplier: d.companies.find((c) => c.id === q.supplierCompanyId)?.displayName ?? "" }))
     : [];
   const isBuyerOfRfq = thread.rfqId ? d.rfqs.some((r) => r.id === thread.rfqId && r.buyerCompanyId === v.company?.id) : false;
 

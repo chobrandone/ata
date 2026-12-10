@@ -11,7 +11,7 @@ import {
   Plus, Receipt, MessageSquarePlus, Send, ShieldAlert, ShieldCheck, Snowflake, X, Flag, Circle, CheckCircle2,
 } from "lucide-react";
 import {
-  markReadAction, sendMessageAction, staffExportAction, staffFreezeAction, staffWarnAction, translateAction, typingAction,
+  markReadAction, reportThreadAction, sendMessageAction, staffExportAction, staffFreezeAction, staffWarnAction, translateAction, typingAction,
 } from "@/app/actions/chat";
 import { acceptQuoteAction, decideOfferAction, requestFinanceAction, toggleMilestoneAction } from "@/app/actions/member";
 import type { PublicMessage, ChatEvent } from "@/lib/chat/service";
@@ -144,6 +144,7 @@ export function ChatThread(p: Props) {
             <Banknote aria-hidden /> <span className="hidden sm:inline">{t("requestFinance")}</span>
           </Button>
         ) : null}
+        {!p.me.staff && p.thread.kind !== "support" ? <ReportButton threadId={p.thread.id} /> : null}
       </div>
 
       {/* Persistent trade-desk banner */}
@@ -419,6 +420,33 @@ function CardDialog({ kind, onClose, onSubmit }: { kind: null | "quote" | "sampl
         </DialogContent>
       ) : null}
     </Dialog>
+  );
+}
+
+function ReportButton({ threadId }: { threadId: string }) {
+  const t = useTranslations("report");
+  const tc = useTranslations("common");
+  const [open, setOpen] = React.useState(false);
+  const [pending, start] = React.useTransition();
+  return (
+    <>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(true)} aria-label={t("button")} data-testid="report-thread"><Flag aria-hidden /> <span className="hidden sm:inline">{t("button")}</span></Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent title={t("title")} description={t("help")}>
+          <form className="grid gap-3" onSubmit={(e) => {
+            e.preventDefault();
+            const reason = String(new FormData(e.currentTarget).get("reason") ?? "");
+            start(async () => {
+              const r = await reportThreadAction(threadId, reason);
+              if (r.ok) { toast.success(t("sent")); setOpen(false); } else toast.error(tc("errorTitle"));
+            });
+          }}>
+            <Field label={t("reason")} htmlFor="rep-reason"><Textarea id="rep-reason" name="reason" required minLength={5} /></Field>
+            <Button type="submit" disabled={pending}>{tc("send")}</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

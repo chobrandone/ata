@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth/session";
 import { visibleThreads } from "@/lib/chat/service";
 import { db } from "@/lib/data/store";
+import { canSeeCompanyInThread } from "@/lib/data/queries";
 import { InboxList } from "@/components/chat/inbox-list";
 
 export default async function MessagesLayout({ children }: { children: React.ReactNode }) {
@@ -12,14 +13,14 @@ export default async function MessagesLayout({ children }: { children: React.Rea
   const locale = await getLocale();
   const d = db();
   const threads = visibleThreads(v).map((th) => {
-    const last = [...d.messages].reverse().find((m) => m.threadId === th.id);
-    const others = th.participantCompanyIds.filter((c) => c !== v.company?.id).map((c) => d.companies.find((x) => x.id === c)?.displayName ?? "");
+    const last = [...d.messages].reverse().find((m) => m.threadId === th.id && canSeeCompanyInThread(v, th, m.senderCompanyId));
+    const others = th.participantCompanyIds.filter((c) => c !== v.company?.id && canSeeCompanyInThread(v, th, c)).map((c) => d.companies.find((x) => x.id === c)?.displayName ?? "");
     const readAt = v.company ? th.readAt[v.company.id] ?? "" : "";
-    const unread = v.company ? d.messages.filter((m) => m.threadId === th.id && m.senderCompanyId !== v.company!.id && m.createdAt > readAt).length : 0;
+    const unread = v.company ? d.messages.filter((m) => m.threadId === th.id && m.senderCompanyId !== v.company!.id && m.createdAt > readAt && canSeeCompanyInThread(v, th, m.senderCompanyId)).length : 0;
     return {
       id: th.id, kind: th.kind, subject: th.subject, frozen: th.frozen, lastAt: th.lastMessageAt, unread,
       counterpart: th.kind === "support" && !v.isStaff ? "ATA trade desk" : others.join(", ") || "ATA trade desk",
-      preview: last ? (last.kind === "text" ? last.body : `· ${t(`chat.cards.${last.kind}` as "chat.cards.quote")}`) : "",
+      preview: last ? (last.kind === "text" ? last.body : last.kind === "system" ? "" : `· ${t(`chat.cards.${last.kind}` as "chat.cards.quote")}`) : "",
       flagged: d.messages.some((m) => m.threadId === th.id && m.flags.length),
     };
   });

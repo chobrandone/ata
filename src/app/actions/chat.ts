@@ -3,11 +3,12 @@
 import { z } from "zod";
 import { getViewer } from "@/lib/auth/session";
 import {
-  ChatError, markRead, openSupportThread, sendMessage, staffExport, staffSetFrozen, staffWarn, startInquiry, typing,
+  ChatError, markRead, openSupportThread, reportThread, sendMessage, staffExport, staffSetFrozen, staffWarn, startInquiry, typing,
   type PublicMessage,
 } from "@/lib/chat/service";
 import { getTranslator } from "@/lib/chat/translate";
 import { db } from "@/lib/data/store";
+import { canSeeCompanyInThread } from "@/lib/data/queries";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -70,12 +71,23 @@ export async function translateAction(messageId: string, target: "en" | "fr"): P
   if (!v) return { ok: false, error: "auth" };
   const m = db().messages.find((x) => x.id === messageId);
   const t = m && db().threads.find((x) => x.id === m.threadId);
-  if (!m || !t || !(v.isStaff || (v.company && t.participantCompanyIds.includes(v.company.id)))) return { ok: false, error: "not_found" };
+  if (!m || !t || !(v.isStaff || (v.company && t.participantCompanyIds.includes(v.company.id))) || !canSeeCompanyInThread(v, t, m.senderCompanyId)) return { ok: false, error: "not_found" };
   try {
     const r = await getTranslator().translate(m.body, target);
     return { ok: true, ...r };
   } catch {
     return { ok: false, error: "translation" };
+  }
+}
+
+export async function reportThreadAction(threadId: string, reason: string): Promise<Result> {
+  const v = await getViewer();
+  if (!v) return { ok: false, error: "auth" };
+  try {
+    reportThread(v, threadId, reason);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
   }
 }
 

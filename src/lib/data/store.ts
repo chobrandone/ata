@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { createSeed, type Db } from "./seed";
+import { applyExpiry } from "@/lib/domain/verification";
 
 /**
  * Demo data store. Runs when Supabase is not configured, so the whole platform
@@ -13,7 +14,7 @@ import { createSeed, type Db } from "./seed";
  */
 
 const FILE = path.join(process.cwd(), ".data", "demo-db.json");
-const g = globalThis as unknown as { __ataDb?: Db; __ataBus?: EventEmitter; __ataSaveTimer?: NodeJS.Timeout };
+const g = globalThis as unknown as { __ataDb?: Db; __ataBus?: EventEmitter; __ataSaveTimer?: NodeJS.Timeout; __ataExpiryAt?: number };
 
 function load(): Db {
   if (process.env.ATA_DEMO_PERSIST !== "false") {
@@ -28,6 +29,11 @@ function load(): Db {
 
 export function db(): Db {
   if (!g.__ataDb) g.__ataDb = load();
+  // Expired documents pause badges automatically: checked at most once a minute
+  if (Date.now() - (g.__ataExpiryAt ?? 0) > 60_000) {
+    g.__ataExpiryAt = Date.now();
+    if (applyExpiry(g.__ataDb.companies, g.__ataDb.documents)) persist();
+  }
   return g.__ataDb;
 }
 
@@ -46,6 +52,7 @@ export function persist() {
 
 export function resetDb() {
   g.__ataDb = createSeed();
+  g.__ataExpiryAt = 0;
   persist();
 }
 

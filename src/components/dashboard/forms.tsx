@@ -10,10 +10,9 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/overlays";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/primitives";
 import {
   addProductAction, completeModuleAction, createRfqAction, saveMandateAction, sendOfferAction, sendQuoteAction, toggleSaveSupplierAction,
-  updateServiceRequestAction, markNotificationsReadAction, updateSettingsAction,
+  requestServiceAction, updateServiceRequestAction, markNotificationsReadAction, updateSettingsAction,
 } from "@/app/actions/member";
 import { INSTRUMENTS } from "@/lib/domain/finance";
-import { celebrate } from "@/lib/confetti";
 
 function useAction() {
   const router = useRouter();
@@ -185,10 +184,11 @@ export function ServiceStatusButtons({ id, status }: { id: string; status: strin
 }
 
 export function ModuleButton({ enrolmentId, moduleId, done, label }: { enrolmentId: string; moduleId: string; done: boolean; label: string }) {
+  const t = useTranslations("common");
   const { pending, run } = useAction();
   if (done) return <CheckCircle2 className="size-5 text-success" aria-label="Completed" />;
   return (
-    <Button size="sm" variant="outline" disabled={pending} onClick={() => run(async () => { const r = await completeModuleAction(enrolmentId, moduleId); if (r.ok && r.certified) celebrate(); return r; })}>{label}</Button>
+    <Button size="sm" variant="outline" disabled={pending} aria-label={label} onClick={() => run(() => completeModuleAction(enrolmentId, moduleId))}>{t("continue")}</Button>
   );
 }
 
@@ -206,5 +206,28 @@ export function SettingsForm({ fullName, locale }: { fullName: string; locale: s
       <Field label={t("common.language")} htmlFor="s-loc"><Select id="s-loc" name="locale" defaultValue={locale}><option value="en">English</option><option value="fr">Français</option></Select></Field>
       <Button type="submit" disabled={pending} className="w-fit">{t("common.save")}</Button>
     </form>
+  );
+}
+
+export function RequestServiceDialog({ providerCompanyId, providerName }: { providerCompanyId: string; providerName: string }) {
+  const t = useTranslations();
+  const [open, setOpen] = React.useState(false);
+  const { pending, run } = useAction();
+  const modes = t.raw("audience.logistics.modes") as Record<string, string>;
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button size="sm" data-testid={`request-service-${providerCompanyId}`}><Send aria-hidden /> {t("service.request")}</Button></DialogTrigger>
+      <DialogContent title={t("service.request")} description={providerName}>
+        <form className="grid gap-3" onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          run(() => requestServiceAction({ providerCompanyId, mode: String(f.get("mode")), details: String(f.get("details")) }), t("service.sent"), () => setOpen(false));
+        }}>
+          <Field label={t("service.mode")} htmlFor="rs-mode"><Select id="rs-mode" name="mode">{Object.entries(modes).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
+          <Field label={t("service.details")} htmlFor="rs-det"><Textarea id="rs-det" name="details" required minLength={5} /></Field>
+          <Button type="submit" disabled={pending}>{t("common.send")}</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

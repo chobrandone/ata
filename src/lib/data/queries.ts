@@ -106,12 +106,30 @@ export function getSupplier(viewer: Viewer | null, id: string): { card: Supplier
 
 /* ───────── Messaging ───────── */
 
+/**
+ * RFQ threads hold one buyer and several competing suppliers. A supplier sees only the
+ * buyer, the trade desk and itself, never a competitor's name, quote or messages.
+ * Suspended members are hidden from everyone but staff.
+ */
+export function canSeeCompanyInThread(viewer: Viewer, t: Thread, companyId: string | undefined): boolean {
+  if (viewer.isStaff || !companyId || companyId === viewer.company?.id) return true;
+  const d = db();
+  if (d.companies.find((c) => c.id === companyId)?.state === "suspended") return false;
+  if (t.kind !== "rfq") return true;
+  const buyerId = d.rfqs.find((r) => r.id === t.rfqId)?.buyerCompanyId ?? t.participantCompanyIds[0];
+  return viewer.company?.id === buyerId || companyId === buyerId;
+}
+
 export function threadsFor(viewer: Viewer): Thread[] {
   const d = db();
   const list = viewer.isStaff
     ? d.threads
     : d.threads.filter((t) => viewer.company && t.participantCompanyIds.includes(viewer.company.id));
-  return [...list].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
+  const open = (t: Thread) => {
+    const others = t.participantCompanyIds.filter((c) => c !== viewer.company?.id);
+    return viewer.isStaff || !others.length || others.some((c) => canSeeCompanyInThread(viewer, t, c));
+  };
+  return list.filter(open).sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
 }
 
 export function unreadCount(viewer: Viewer): number {
@@ -120,7 +138,7 @@ export function unreadCount(viewer: Viewer): number {
   const cid = viewer.company.id;
   return threadsFor(viewer).reduce((n, t) => {
     const readAt = t.readAt[cid] ?? "";
-    return n + d.messages.filter((m) => m.threadId === t.id && m.senderCompanyId !== cid && m.createdAt > readAt).length;
+    return n + d.messages.filter((m) => m.threadId === t.id && m.senderCompanyId !== cid && m.createdAt > readAt && canSeeCompanyInThread(viewer, t, m.senderCompanyId)).length;
   }, 0);
 }
 

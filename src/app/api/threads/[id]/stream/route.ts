@@ -1,6 +1,7 @@
 import { getViewer } from "@/lib/auth/session";
 import { bus } from "@/lib/data/store";
 import { visibleThreads, type ChatEvent } from "@/lib/chat/service";
+import { canSeeCompanyInThread } from "@/lib/data/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,8 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const viewer = await getViewer();
-  if (!viewer || !visibleThreads(viewer).some((t) => t.id === id)) return new Response("Not found", { status: 404 });
+  const thread = viewer ? visibleThreads(viewer).find((t) => t.id === id) : undefined;
+  if (!viewer || !thread) return new Response("Not found", { status: 404 });
 
   const enc = new TextEncoder();
   let cleanup = () => {};
@@ -20,6 +22,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     start(controller) {
       const send = (e: ChatEvent) => {
         if (e.threadId !== id) return;
+        // Suppliers on the same RFQ never receive each other's events
+        const from = e.type === "message" ? e.message.senderCompanyId : e.type === "thread" ? undefined : e.companyId;
+        if (!canSeeCompanyInThread(viewer, thread, from)) return;
         if (e.type === "typing" && e.companyId === viewer.company?.id) return;
         try {
           controller.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`));

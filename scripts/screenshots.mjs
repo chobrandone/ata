@@ -3,7 +3,7 @@
 import { chromium, devices } from "@playwright/test";
 import fs from "node:fs";
 
-const base = process.argv[2] ?? "http://localhost:3100";
+const base = process.argv[2] ?? "http://localhost:3457";
 const out = process.argv[3] ?? "screenshots";
 fs.mkdirSync(out, { recursive: true });
 

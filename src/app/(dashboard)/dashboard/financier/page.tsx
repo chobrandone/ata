@@ -18,6 +18,14 @@ export default async function FinancierDashboard() {
   if (!v?.company) redirect("/login");
   if (!v.company.roles.includes("financier")) redirect("/onboarding");
   const t = await getTranslations();
+  if (!v.canTrade) {
+    return (
+      <div>
+        <PageTitle title={t("dashboard.pipeline")} sub={v.company.displayName} />
+        <p className="rounded-2xl bg-warning-soft p-4 text-sm text-warning-foreground" data-testid="financier-blocker">{v.blocker ? t(`gate.blockers.${v.blocker}`) : null} <Link href="/onboarding" className="font-semibold underline">{t("onboarding.statusTitle")}</Link></p>
+      </div>
+    );
+  }
   const locale = await getLocale();
   const d = db();
   const c = v.company;

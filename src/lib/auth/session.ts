@@ -1,13 +1,23 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cache } from "react";
 import { db } from "@/lib/data/store";
 import { canTrade, tradeBlocker } from "@/lib/domain/access";
 import type { Company, Membership, User } from "@/lib/domain/types";
 
 export const SESSION_COOKIE = "ata_session";
-const SECRET = process.env.SESSION_SECRET || "dev-only-insecure-secret-change-me";
+const MAX_AGE_S = 60 * 60 * 24 * 14;
+
+/** In production without SESSION_SECRET, use a random key: sign-ins reset on restart, but cookies can't be forged. */
+function resolveSecret() {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  if (process.env.NODE_ENV !== "production") return "dev-only-insecure-secret-change-me";
+  console.warn("SESSION_SECRET is not set: using a temporary key. Members will be signed out on every restart.");
+  const g = globalThis as unknown as { __ataKey?: string };
+  return (g.__ataKey ??= randomBytes(32).toString("hex")); // shared by every server bundle in this process
+}
+const SECRET = resolveSecret();
 
 const sign = (v: string) => createHmac("sha256", SECRET).update(v).digest("base64url");
 
@@ -24,7 +34,9 @@ export function decodeSession(token: string | undefined): string | null {
   const sig = token.slice(i + 1);
   const expected = sign(payload);
   if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-  return payload.split(".")[0] ?? null;
+  const [userId, issued] = payload.split(".");
+  if (!userId || !(Date.now() - Number(issued) < MAX_AGE_S * 1000)) return null;
+  return userId;
 }
 
 export interface Viewer {
@@ -64,7 +76,7 @@ export async function setSession(userId: string) {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 14,
+    maxAge: MAX_AGE_S,
   });
 }
 

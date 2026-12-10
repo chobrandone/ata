@@ -707,5 +707,38 @@
   "styleguide": {
     "title": "Système de design",
     "sub": "Jetons, composants et animations utilisés dans ATA Trade Hub."
+  },
+  "verify": {
+    "rolesReview": "Votre compte est déjà approuvé. Contactez le trade desk pour ajouter un rôle commercial.",
+    "needed": "Encore requis pour le niveau {level}",
+    "ready": "Dossier complet pour le niveau {level}",
+    "unpaid": "Offre non payée",
+    "officerNote": "Message de l'équipe de vérification",
+    "req": {
+      "business_registration": "Registre de commerce accepté",
+      "tax_id": "Numéro fiscal accepté",
+      "proof_of_address": "Justificatif d'adresse accepté",
+      "inspection": "Inspection du site réussie",
+      "ata_certificate": "Certificat ATA Academy",
+      "compliance_document": "Document de conformité ou certificat en cours de validité",
+      "expired_document": "Remplacement du document expiré"
+    },
+    "assessments": "Évaluations finales",
+    "assessmentsSub": "Apprenants ayant terminé tous les modules. Délivrez le certificat une fois l'évaluation finale réussie.",
+    "issue": "Réussi : délivrer le certificat",
+    "awaiting": "Tous les modules sont terminés. L'équipe de l'Academy organisera votre évaluation finale avant de délivrer le certificat."
+  },
+  "report": {
+    "button": "Signaler",
+    "title": "Signaler cette conversation",
+    "help": "Le trade desk ATA examine chaque signalement.",
+    "reason": "Que s'est-il passé ?",
+    "sent": "Signalement envoyé au trade desk."
+  },
+  "service": {
+    "request": "Demander ce service",
+    "details": "De quoi avez-vous besoin ? Précisez trajet, volume et dates.",
+    "sent": "Demande envoyée au prestataire.",
+    "mode": "Service"
   }
 }

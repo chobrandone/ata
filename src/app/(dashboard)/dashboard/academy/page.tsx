@@ -48,7 +48,7 @@ export default async function TraineeSpace() {
               <li key={m.id} className="flex items-center gap-4 py-3">
                 <span className="font-display text-sm font-extrabold text-primary">{String(m.sort).padStart(2, "0")}</span>
                 <span className="flex-1 font-medium">{t(`academy.modules.${m.key}`)}</span>
-                <ModuleButton enrolmentId={e.id} moduleId={m.id} done={e.completedModules.includes(m.id)} label="✓" />
+                <ModuleButton enrolmentId={e.id} moduleId={m.id} done={e.completedModules.includes(m.id)} label={t(`academy.modules.${m.key}`)} />
               </li>
             ))}
           </ol>
@@ -69,7 +69,7 @@ export default async function TraineeSpace() {
                 <p className="font-mono text-sm text-white/70">{e.certificateSerial}</p>
                 <Button asChild variant="onDark" size="sm" className="mt-4"><a href={`/api/certificates/${e.certificateSerial}`} download><Download aria-hidden /> PDF</a></Button>
               </div>
-            ) : <p className="text-sm text-muted-foreground">{t("academy.steps.4")} · {Math.round(pct)}%</p>}
+            ) : <p className="text-sm text-muted-foreground" data-testid="assessment-status">{pct >= 100 ? t("verify.awaiting") : <>{t("academy.steps.4")} · {Math.round(pct)}%</>}</p>}
           </Panel>
         </div>
       </div>

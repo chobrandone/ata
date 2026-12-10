@@ -71,7 +71,7 @@ export function OnboardingWizard(p: Props) {
         <AnimatePresence mode="wait" custom={dir}>
           <motion.div key={step} custom={dir} initial={{ opacity: 0, x: 30 * dir }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 * dir }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
             {step === 0 ? (
-              <form onSubmit={(e) => { e.preventDefault(); const roles = new FormData(e.currentTarget).getAll("roles") as MemberRole[]; start(async () => { const r = await saveRolesAction(roles); if (r.ok) { router.refresh(); go(1); } else toast.error(t("common.required")); }); }}>
+              <form onSubmit={(e) => { e.preventDefault(); const roles = new FormData(e.currentTarget).getAll("roles") as MemberRole[]; start(async () => { const r = await saveRolesAction(roles); if (r.ok) { router.refresh(); go(1); } else toast.error(r.error === "review" ? t("verify.rolesReview") : t("common.required")); }); }}>
                 <h2 className="font-display text-xl font-bold">{t("auth.roles")}</h2>
                 <div className="mt-5 grid gap-2 sm:grid-cols-2">
                   {ROLES.map((r) => (
