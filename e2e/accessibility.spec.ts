@@ -5,9 +5,9 @@ test.describe("reduced motion", () => {
 
   test("replaces motion with static content", async ({ page }) => {
     await page.goto("/");
-    // The WebGL globe falls back to the static SVG
-    await expect(page.locator("canvas")).toHaveCount(0);
-    await expect(page.getByRole("img", { name: /globe/i })).toBeVisible();
+    // The trade network is shown still: no travelling dots
+    await expect(page.getByRole("img", { name: /trade network/i })).toBeVisible();
+    await expect(page.locator(".net-dot").first()).toBeHidden();
     // Marquee and word reveal do not animate
     const marquee = page.locator(".animate-marquee").first();
     expect(await marquee.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
@@ -19,6 +19,15 @@ test.describe("reduced motion", () => {
     await expect(card).toHaveAttribute("data-shown", "");
     expect(await card.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
   });
+});
+
+test("cover animation: goods travel along the routes", async ({ page }) => {
+  await page.goto("/");
+  const dot = page.locator(".net-dot").first();
+  const at = () => dot.evaluate((el) => getComputedStyle(el).offsetDistance);
+  await expect.poll(at).not.toBe("0%");
+  const first = await at();
+  await expect.poll(at).not.toBe(first);
 });
 
 test("hero headline is visibly painted", async ({ page }) => {

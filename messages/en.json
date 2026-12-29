@@ -134,7 +134,12 @@
       "modules": "Academy modules"
     },
     "globeLabel": "Animated globe showing trade routes from African origins to world markets",
-    "routesCaption": "Live view: illustrative trade routes"
+    "routesCaption": "Illustrative trade routes",
+    "network": {
+      "label": "Animated trade network: cocoa from Cameroon, coffee from Côte d'Ivoire and grains from Nigeria travel through the ATA hub to New York, Rotterdam and Dubai",
+      "origins": [["Cocoa", "Cameroon"], ["Coffee", "Côte d'Ivoire"], ["Grains", "Nigeria"]],
+      "markets": [["New York", "United States"], ["Rotterdam", "Netherlands"], ["Dubai", "UAE"]]
+    }
   },
   "home": {
     "audiences": {

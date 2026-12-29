@@ -134,7 +134,12 @@
       "modules": "modules Academy"
     },
     "globeLabel": "Globe animé montrant des routes commerciales depuis l'Afrique vers les marchés mondiaux",
-    "routesCaption": "Vue animée : routes commerciales illustratives"
+    "routesCaption": "Routes commerciales illustratives",
+    "network": {
+      "label": "Réseau commercial animé : le cacao du Cameroun, le café de Côte d'Ivoire et les céréales du Nigéria passent par le hub ATA vers New York, Rotterdam et Dubaï",
+      "origins": [["Cacao", "Cameroun"], ["Café", "Côte d'Ivoire"], ["Céréales", "Nigéria"]],
+      "markets": [["New York", "États-Unis"], ["Rotterdam", "Pays-Bas"], ["Dubaï", "Émirats"]]
+    }
   },
   "home": {
     "audiences": {

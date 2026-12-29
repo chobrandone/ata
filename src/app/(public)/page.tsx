@@ -7,7 +7,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/primitives";
 import { Counter, Magnetic, Marquee, Reveal, Stagger, StaggerItem, TiltCard, WordReveal } from "@/components/motion";
-import { TradeGlobe } from "@/components/brand/globe";
+import { TradeNetwork } from "@/components/home/trade-network";
 import { CategoryArt } from "@/components/brand/category-art";
 import { LevelProgression } from "@/components/brand/level-progression";
 import { Section, SectionHeading } from "@/components/sections/common";
@@ -82,7 +82,7 @@ export default async function HomePage() {
           </div>
           <div className="relative mx-auto w-full max-w-[560px]">
             <div aria-hidden className="glow absolute -inset-[5%] [--glow:rgb(118_186_249/0.22)]" />
-            <TradeGlobe label={t("hero.globeLabel")} className="relative" />
+            <TradeNetwork className="relative h-auto w-full" />
             <p className="mt-2 text-center text-xs text-white/50">{t("hero.routesCaption")}</p>
           </div>
         </div>

@@ -40,8 +40,8 @@ export function WordReveal({ text, className, wordClassName, delay = 0.1 }: { te
       <span className="sr-only">{text}</span>
       <span aria-hidden>
         {words.map((w, i) => (
-          <span key={i} className="-mb-[0.1em] inline-block overflow-hidden pb-[0.18em] align-bottom">
-            <span className={cn("word-in inline-block", wordClassName)} style={{ animationDelay: `${delay + i * 0.07}s` }}>
+          <span key={i} className="-mb-[0.2em] inline-block overflow-hidden align-bottom">
+            <span className={cn("word-in inline-block pb-[0.2em]", wordClassName)} style={{ animationDelay: `${delay + i * 0.07}s` }}>
               {w}
               {i < words.length - 1 ? " " : ""}
             </span>

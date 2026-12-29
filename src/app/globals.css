@@ -274,6 +274,18 @@ html.js [data-reveal]:not([data-shown]) { opacity: 0; transform: translateY(20px
 /* Soft light without blur filters: a radial gradient that fades to transparent (cheap to paint) */
 .glow { border-radius: 9999px; background: radial-gradient(closest-side, var(--glow), transparent); pointer-events: none; }
 
+/* ───────────── Cover: trade network ───────────── */
+@keyframes netFlow { to { stroke-dashoffset: -16.2; } }
+@keyframes netTravel { 0% { offset-distance: 0%; opacity: 0; } 10%, 88% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+@keyframes netPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes netRipple { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.7); opacity: 0; } }
+.net-node { animation: fadeUp 500ms var(--ease-out) both; }
+.net-route { animation: netFlow 1.8s linear infinite; }
+.net-dot { offset-rotate: 0deg; opacity: 0; animation: netTravel 3s var(--ease-in-out) infinite; filter: drop-shadow(0 0 5px rgb(232 163 61 / 0.9)); }
+.net-pulse, .net-ripple { transform-box: fill-box; transform-origin: center; }
+.net-pulse { animation: netPulse 3s ease-in-out infinite; }
+.net-ripple { animation: netRipple 3s ease-out infinite; }
+
 /* Magnetic CTA */
 .magnetic { --mx: 0px; --my: 0px; transform: translate(var(--mx), var(--my)); transition: transform 350ms var(--ease-spring); }
 
@@ -319,4 +331,5 @@ html.js [data-reveal]:not([data-shown]) { opacity: 0; transform: translateY(20px
   .animate-marquee { animation: none !important; }
   html.js [data-reveal]:not([data-shown]) { transform: none; }
   .tilt-card, .tilt-card:hover { transform: none; }
+  .net-dot, .net-ripple { display: none; }
 }
